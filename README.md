@@ -29,7 +29,7 @@ The app combines a **React** frontend, a **FastAPI** backend, **AWS CLI** resour
 
 | Capability | Description |
 |------------|-------------|
-| **AWS resource scanning** | Lists resource groups and inventories resources via AWS CLI |
+| **AWS resource scanning** | Detects 30 AWS service categories via boto3 (EC2, VPC, S3, Lambda, RDS, EKS, etc.) |
 | **AI cost analysis** | GPT-4o detects over-provisioning, idle resources, and misconfigurations |
 | **Actionable fixes** | Per-issue AWS CLI commands you can copy and run |
 | **Live progress** | WebSocket step tracker during analysis |
@@ -80,16 +80,17 @@ End-to-end user and system flow (steps ①–⑦) is documented in [RequestFlow.
 | **PostgreSQL** | 14+ (local, RDS, or managed) |
 | **OpenAI API key** | For GPT-4o analysis |
 
-### AWS CLI resource commands
+### AWS scanning
 
-This project uses AWS CLI extensions for resource group discovery:
+By default the backend uses **boto3** (`AWS_SCANNER_MODE=boto3`) to detect resources across these services:
 
-```bash
-aws group list
-aws resource list --resource-group <name> -o json
-```
+`EC2`, `VPC`, `IAM`, `S3`, `EBS`, `EFS`, `Route 53`, `ALB/NLB`, `Auto Scaling`, `CloudWatch`, `CloudTrail`, `AWS Config`, `Lambda`, `ECS`, `EKS`, `Fargate`, `ECR`, `RDS`, `DynamoDB`, `KMS`, `Secrets Manager`, `SSM`, `GuardDuty`, `Security Hub`, `WAF`, `Shield`, `CodePipeline`, `CodeBuild`, `CloudFormation`, `EventBridge`
 
-Ensure your AWS CLI environment supports these commands (custom plugin or internal tooling). See [docs/aws-multi-account-integration.md](./docs/aws-multi-account-integration.md) for production multi-account setup.
+Set `AWS_SCAN_ALL_REGIONS=true` to scan every enabled region, or `AWS_SCAN_REGIONS=us-east-1,eu-west-1` for specific regions.
+
+Legacy CLI mode (`AWS_SCANNER_MODE=cli`) uses `aws group list` and `aws resource list` if you have a custom CLI plugin.
+
+Ensure your AWS credentials have read permissions — see [docs/aws-multi-account-integration.md](./docs/aws-multi-account-integration.md).
 
 ---
 

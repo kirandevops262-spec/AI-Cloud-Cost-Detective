@@ -1,11 +1,20 @@
-"""AWS CLI integration for listing resource groups and scanning resources."""
+"""AWS resource discovery for cost optimization analysis."""
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from typing import Any
+
+from aws_service_scanner import (
+    SUPPORTED_AWS_SERVICES,
+    AWSBotoNotAuthenticatedError,
+    discover_resource_groups,
+    filter_resources_by_group,
+    scan_all_services,
+)
 
 
 class AWSScannerError(Exception):
@@ -24,6 +33,10 @@ class InvalidResourceGroupError(AWSScannerError):
     """Raised when the requested resource group does not exist."""
 
 
+def _use_cli_scanner() -> bool:
+    return os.getenv("AWS_SCANNER_MODE", "boto3").lower() == "cli"
+
+
 def _run_aws_cli(args: list[str]) -> Any:
     """Run an AWS CLI command and return parsed JSON output."""
     if shutil.which("aws") is None:
@@ -31,9 +44,14 @@ def _run_aws_cli(args: list[str]) -> Any:
             "AWS CLI is not installed. Install it from https://aws.amazon.com/cli/"
         )
 
+    cmd = ["aws", *args]
+    profile = os.getenv("AWS_PROFILE")
+    if profile:
+        cmd.extend(["--profile", profile])
+
     try:
         result = subprocess.run(
-            ["aws", *args],
+            cmd,
             capture_output=True,
             text=True,
             check=False,
@@ -122,8 +140,14 @@ def _normalize_tags(raw_tags: Any) -> dict[str, str]:
 
 
 def _normalize_resource(raw: dict[str, Any]) -> dict[str, Any]:
+    service = raw.get("service") or ""
+    resource_type = raw.get("type") or raw.get("resourceType") or raw.get("resource_type") or ""
+    if service and ":" not in str(resource_type):
+        resource_type = f"{service.lower()}:{resource_type.split(':')[-1]}"
+
     return {
-        "type": raw.get("type") or raw.get("resourceType") or raw.get("resource_type") or "",
+        "type": resource_type,
+        "service": service or resource_type.split(":")[0].upper(),
         "name": raw.get("name") or raw.get("resourceName") or raw.get("resource_name") or "",
         "location": raw.get("location")
         or raw.get("region")
@@ -132,6 +156,8 @@ def _normalize_resource(raw: dict[str, Any]) -> dict[str, Any]:
         or "",
         "sku": raw.get("sku") or raw.get("instanceType") or raw.get("instance_type") or "",
         "tags": _normalize_tags(raw.get("tags")),
+        "arn": raw.get("arn", ""),
+        "status": raw.get("status", ""),
     }
 
 
@@ -158,12 +184,54 @@ def _extract_resources(payload: Any) -> list[dict[str, Any]]:
 
 def list_resource_groups() -> list[str]:
     """Return all AWS resource group names."""
-    payload = _run_aws_cli(["group", "list"])
-    return _extract_group_names(payload)
+    if _use_cli_scanner():
+        payload = _run_aws_cli(["group", "list"])
+        groups = _extract_group_names(payload)
+        return groups or ["all-services"]
+
+    try:
+        return discover_resource_groups()
+    except AWSBotoNotAuthenticatedError as exc:
+        raise AWSNotAuthenticatedError(str(exc)) from exc
+    except Exception as exc:
+        raise AWSScannerError(f"Failed to list resource groups: {exc}") from exc
 
 
 def analyze_resource_group(resource_group: str) -> dict[str, Any]:
     """Fetch and normalize all resources in a resource group."""
+    if _use_cli_scanner():
+        return _analyze_via_cli(resource_group)
+
+    try:
+        scan_result = scan_all_services()
+        resources = filter_resources_by_group(scan_result["resources"], resource_group)
+
+        if resource_group != "all-services" and not resources:
+            raise InvalidResourceGroupError(
+                f"Resource group '{resource_group}' was not found or has no matching resources."
+            )
+
+        normalized = [_normalize_resource(item) for item in resources]
+        services_found = sorted({item["service"] for item in normalized if item.get("service")})
+
+        return {
+            "resource_group": resource_group,
+            "resources": normalized,
+            "resource_count": len(normalized),
+            "services_detected": services_found,
+            "supported_services": SUPPORTED_AWS_SERVICES,
+            "regions_scanned": scan_result.get("regions_scanned", []),
+            "scan_errors": scan_result.get("scan_errors", []),
+        }
+    except AWSBotoNotAuthenticatedError as exc:
+        raise AWSNotAuthenticatedError(str(exc)) from exc
+    except InvalidResourceGroupError:
+        raise
+    except Exception as exc:
+        raise AWSScannerError(f"Failed to scan AWS resources: {exc}") from exc
+
+
+def _analyze_via_cli(resource_group: str) -> dict[str, Any]:
     try:
         payload = _run_aws_cli(
             ["resource", "list", "--resource-group", resource_group, "-o", "json"]
@@ -189,8 +257,12 @@ def analyze_resource_group(resource_group: str) -> dict[str, Any]:
                     f"Resource group '{resource_group}' was not found."
                 )
 
+    services_found = sorted({item["service"] for item in resources if item.get("service")})
+
     return {
         "resource_group": resource_group,
         "resources": resources,
         "resource_count": len(resources),
+        "services_detected": services_found,
+        "supported_services": SUPPORTED_AWS_SERVICES,
     }

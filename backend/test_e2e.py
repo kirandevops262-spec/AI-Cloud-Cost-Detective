@@ -19,8 +19,10 @@ MOCK_SCAN = {
     "resource_group": "prod-web",
     "resource_count": 2,
     "resources": [
-        {"type": "ec2:instance", "name": "web-01", "location": "us-east-1", "sku": "t3.large", "tags": {}},
+        {"type": "ec2:instance", "service": "EC2", "name": "web-01", "location": "us-east-1", "sku": "t3.large", "tags": {}},
     ],
+    "services_detected": ["EC2", "VPC", "S3", "Lambda", "RDS"],
+    "supported_services": ["EC2", "VPC", "S3"],
 }
 
 MOCK_ANALYSIS = {

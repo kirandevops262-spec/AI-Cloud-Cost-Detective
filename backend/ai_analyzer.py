@@ -14,6 +14,16 @@ SYSTEM_PROMPT = """You are an AWS cost optimization expert. Analyze the provided
 and identify over-provisioning, unused or idle resources, misconfigurations, wrong pricing tiers,
 and other cost optimization opportunities.
 
+The scanner detects these AWS services: EC2, VPC, IAM, S3, EBS, EFS, Route 53, ALB/NLB,
+Auto Scaling, CloudWatch, CloudTrail, AWS Config, Lambda, ECS, EKS, Fargate, ECR, RDS,
+DynamoDB, KMS, Secrets Manager, Systems Manager (SSM), GuardDuty, Security Hub, WAF, Shield,
+CodePipeline, CodeBuild, CloudFormation, and EventBridge.
+
+Focus cost recommendations on billable/usage-driven resources (compute, storage, networking,
+databases, containers, serverless). Security and governance services (IAM, GuardDuty, WAF,
+Security Hub, KMS) should be reviewed for unused or duplicate configurations, not removal
+without security review.
+
 Respond with valid JSON only, using this exact schema:
 {
   "summary": "Brief overall assessment of cost health and top findings",

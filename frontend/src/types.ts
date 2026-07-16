@@ -46,6 +46,9 @@ export interface AnalysisResult {
   resource_count: number
   resources: Array<Record<string, unknown>>
   analysis: AnalysisPayload
+  services_detected?: string[]
+  supported_services?: string[]
+  regions_scanned?: string[]
 }
 
 export interface HistoryItem {

@@ -73,7 +73,8 @@ AI Cloud Cost Detective is a three-tier application:
 | Module | Role |
 |--------|------|
 | `main.py` | FastAPI app, CORS, lifespan, routes, WebSocket manager |
-| `aws_scanner.py` | Subprocess calls to AWS CLI; JSON normalization |
+| `aws_scanner.py` | Orchestrates boto3 multi-service scan or legacy AWS CLI |
+| `aws_service_scanner.py` | Boto3 discovery for 30 AWS service categories |
 | `ai_analyzer.py` | OpenAI chat completions with structured JSON output |
 | `db.py` | Connection pool, schema migration-on-start, CRUD |
 
@@ -83,7 +84,8 @@ AI Cloud Cost Detective is a three-tier application:
 |---------|-------|
 | **PostgreSQL** | Users, analysis history (JSONB full results) |
 | **OpenAI** | Cost optimization reasoning and structured issues |
-| **AWS** | Resource inventory via CLI (supports multi-account via profiles) |
+| **AWS (boto3)** | Multi-service resource inventory across 30 service categories |
+| **AWS CLI** | Optional legacy mode (`AWS_SCANNER_MODE=cli`) |
 
 ---
 

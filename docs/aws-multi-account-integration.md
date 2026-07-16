@@ -489,6 +489,11 @@ Compare AI `estimated_monthly_savings` with:
 
 ### CostDetectiveReadRole — read-only scanning policy
 
+The boto3 scanner detects: EC2, VPC, IAM, S3, EBS, EFS, Route 53, ALB/NLB, Auto Scaling,
+CloudWatch, CloudTrail, Config, Lambda, ECS, EKS, Fargate, ECR, RDS, DynamoDB, KMS,
+Secrets Manager, SSM, GuardDuty, Security Hub, WAF, Shield, CodePipeline, CodeBuild,
+CloudFormation, and EventBridge.
+
 ```json
 {
   "Version": "2012-10-17",
@@ -498,24 +503,50 @@ Compare AI `estimated_monthly_savings` with:
       "Effect": "Allow",
       "Action": [
         "ec2:Describe*",
-        "rds:Describe*",
+        "iam:ListRoles",
+        "iam:ListUsers",
+        "iam:GetRole",
+        "iam:GetUser",
         "s3:ListAllMyBuckets",
-        "s3:GetBucket*",
-        "lambda:List*",
-        "lambda:GetFunction*",
+        "s3:GetBucketLocation",
+        "elasticfilesystem:DescribeFileSystems",
+        "route53:ListHostedZones",
         "elasticloadbalancing:Describe*",
         "autoscaling:Describe*",
-        "ecs:List*",
-        "ecs:Describe*",
-        "eks:List*",
-        "eks:Describe*",
-        "elasticache:Describe*",
-        "cloudwatch:GetMetricStatistics",
-        "cloudwatch:ListMetrics",
-        "tag:GetResources",
-        "resource-groups:ListGroups",
-        "resource-groups:GetGroup",
-        "resource-groups:SearchResources"
+        "cloudwatch:DescribeAlarms",
+        "logs:DescribeLogGroups",
+        "cloudtrail:DescribeTrails",
+        "config:DescribeConfigurationRecorders",
+        "config:DescribeConfigRules",
+        "lambda:ListFunctions",
+        "lambda:GetFunction",
+        "ecs:ListClusters",
+        "ecs:DescribeClusters",
+        "ecs:ListServices",
+        "ecs:DescribeServices",
+        "eks:ListClusters",
+        "eks:DescribeCluster",
+        "ecr:DescribeRepositories",
+        "rds:DescribeDBInstances",
+        "dynamodb:ListTables",
+        "dynamodb:DescribeTable",
+        "kms:ListKeys",
+        "kms:DescribeKey",
+        "secretsmanager:ListSecrets",
+        "ssm:DescribeParameters",
+        "guardduty:ListDetectors",
+        "guardduty:GetDetector",
+        "securityhub:DescribeHub",
+        "wafv2:ListWebACLs",
+        "shield:ListProtections",
+        "codepipeline:ListPipelines",
+        "codebuild:ListProjects",
+        "codebuild:BatchGetProjects",
+        "cloudformation:ListStacks",
+        "cloudformation:DescribeStacks",
+        "events:ListEventBuses",
+        "events:ListRules",
+        "tag:GetResources"
       ],
       "Resource": "*"
     }
@@ -523,7 +554,7 @@ Compare AI `estimated_monthly_savings` with:
 }
 ```
 
-**Note:** Adjust actions to match your actual `aws resource list` implementation. Follow least privilege — remove services you do not scan.
+**Note:** Some APIs return empty results if the service is not enabled in an account/region (e.g. GuardDuty, Security Hub, Shield Advanced). The scanner continues across all services.
 
 ### What NOT to grant
 

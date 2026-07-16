@@ -101,6 +101,11 @@ export default function Report() {
         <div className="rounded-xl border border-surface-border bg-surface-raised p-5">
           <p className="text-xs uppercase tracking-wide text-slate-400">Resources Scanned</p>
           <p className="mt-2 text-3xl font-bold text-white">{result.resource_count}</p>
+          {result.services_detected && (
+            <p className="mt-2 text-xs text-slate-400">
+              {result.services_detected.length} AWS services detected
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-surface-border bg-surface-raised p-5">
           <p className="text-xs uppercase tracking-wide text-slate-400">Issues Found</p>
@@ -121,6 +126,18 @@ export default function Report() {
       <section className="mb-8 rounded-xl border border-surface-border bg-surface-raised p-6">
         <h2 className="mb-3 text-lg font-semibold text-white">Summary</h2>
         <p className="leading-relaxed text-slate-300">{analysis.summary}</p>
+        {result.services_detected && result.services_detected.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {result.services_detected.map((service) => (
+              <span
+                key={service}
+                className="rounded-full bg-accent/10 px-2.5 py-1 text-xs text-accent"
+              >
+                {service}
+              </span>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="mb-8">
