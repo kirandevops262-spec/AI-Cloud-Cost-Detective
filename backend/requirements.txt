@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+openai
+python-dotenv
+asyncpg
+websockets
+PyJWT
+bcrypt
+email-validator
+boto3
