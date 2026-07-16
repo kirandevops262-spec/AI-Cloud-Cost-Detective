@@ -13,6 +13,7 @@ The app combines a **React** frontend, a **FastAPI** backend, **AWS CLI** resour
 - [Request flow](#request-flow)
 - [Prerequisites](#prerequisites)
 - [Quick start](#quick-start)
+- [Docker Compose (recommended)](#docker-compose-recommended)
 - [Environment variables](#environment-variables)
 - [API reference](#api-reference)
 - [Frontend pages](#frontend-pages)
@@ -137,6 +138,66 @@ App: http://localhost:5173
 3. Select an AWS resource group on the Dashboard  
 4. Click **Run Analysis**  
 5. Watch live progress → view report → check History  
+
+---
+
+## Docker Compose (recommended)
+
+Docker Compose is **not required**, but it is the easiest way to run the full stack (PostgreSQL + backend + frontend) with one command.
+
+### Why use Docker Compose?
+
+| Benefit | Detail |
+|---------|--------|
+| **One-command startup** | No manual PostgreSQL install or venv setup |
+| **Consistent environment** | Same versions across team members and CI |
+| **AWS CLI included** | Backend image ships with AWS CLI v2 |
+| **Credential mounting** | `~/.aws` mounted read-only for multi-account scanning |
+
+### Run with Docker Compose
+
+```bash
+# From project root
+cp .env.example .env
+# Edit .env — set OPENAI_API_KEY and JWT_SECRET
+
+docker compose up --build
+```
+
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:8000 |
+| API docs | http://localhost:8000/docs |
+| PostgreSQL | localhost:5432 |
+
+### AWS credentials in Docker
+
+The backend container mounts your local AWS config:
+
+```
+~/.aws → /root/.aws (read-only)
+```
+
+Configure profiles before starting (see [docs/aws-multi-account-integration.md](./docs/aws-multi-account-integration.md)):
+
+```bash
+aws configure list-profiles
+docker compose up --build
+```
+
+### Useful commands
+
+```bash
+docker compose up -d          # Run in background
+docker compose logs -f backend
+docker compose down           # Stop services
+docker compose down -v        # Stop and remove database volume
+```
+
+### Without Docker
+
+You can still run services manually — see [Quick start](#quick-start) above.
 
 ---
 
@@ -265,9 +326,12 @@ AI-Cloud-Cost-Detective/
 ├── README.md
 ├── Architecture.md
 ├── RequestFlow.md
+├── docker-compose.yml       # Full stack: postgres + backend + frontend
+├── .env.example             # Root env for docker compose
 ├── docs/
 │   └── aws-multi-account-integration.md
 ├── backend/
+│   ├── Dockerfile
 │   ├── main.py              # FastAPI app, routes, WebSocket, auth
 │   ├── aws_scanner.py         # AWS CLI subprocess integration
 │   ├── ai_analyzer.py         # OpenAI GPT-4o cost analysis
@@ -276,6 +340,7 @@ AI-Cloud-Cost-Detective/
 │   ├── .env.example
 │   └── test_e2e.py            # Integration test (mocked)
 └── frontend/
+    ├── Dockerfile
     ├── src/
     │   ├── App.tsx            # Routes and auth guards
     │   ├── api.ts             # REST + WebSocket client

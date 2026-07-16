@@ -229,6 +229,8 @@ localhost:8000  →  uvicorn (backend)
 localhost:5432  →  PostgreSQL
 ```
 
+Or use `docker compose up` to run all three services together.
+
 ### Suggested production
 
 ```
