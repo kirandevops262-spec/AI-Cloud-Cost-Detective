@@ -158,8 +158,11 @@ async def login(request: LoginRequest) -> dict[str, Any]:
 
 
 @app.get("/api/resource-groups")
-def get_resource_groups() -> dict[str, list[str]]:
+def get_resource_groups(
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, list[str]]:
     """Return all available AWS resource groups."""
+    _ = current_user
     try:
         groups = list_resource_groups()
     except AWSCLINotInstalledError as exc:

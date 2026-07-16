@@ -19,6 +19,10 @@ export default function History() {
         const items = await getHistory()
         setAnalyses(items)
       } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          navigate('/login')
+          return
+        }
         setError(err instanceof ApiError ? err.message : 'Failed to load history')
       } finally {
         setLoading(false)
@@ -26,7 +30,7 @@ export default function History() {
     }
 
     loadHistory()
-  }, [])
+  }, [navigate])
 
   function openReport(item: HistoryItem) {
     if (!item.analysis_result) {

@@ -6,6 +6,18 @@ interface ProgressTrackerProps {
   active: boolean
 }
 
+const EXPECTED_STEPS = [
+  'Fetching resource groups...',
+  'Scanning resources',
+  'Analyzing costs with AI...',
+  'Storing results...',
+  'Analysis complete',
+]
+
+function matchesStep(message: string, step: string) {
+  return message === step || (step === 'Scanning resources' && message.startsWith('Scanning resources'))
+}
+
 export default function ProgressTracker({ analysisId, active }: ProgressTrackerProps) {
   const [messages, setMessages] = useState<string[]>([])
   const [connected, setConnected] = useState(false)
@@ -56,17 +68,48 @@ export default function ProgressTracker({ analysisId, active }: ProgressTrackerP
         </span>
       </div>
 
-      <ol className="space-y-3">
-        {messages.length === 0 ? (
-          <li className="text-sm text-slate-400">Waiting for progress updates...</li>
-        ) : (
-          messages.map((message, index) => (
-            <li key={`${message}-${index}`} className="flex items-start gap-3 text-sm">
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" />
-              <span className="text-slate-200">{message}</span>
+      <ol className="space-y-4">
+        {EXPECTED_STEPS.map((step, index) => {
+          const receivedMessage = messages.find((message) => matchesStep(message, step))
+          const isComplete = receivedMessage !== undefined
+          const firstIncomplete = EXPECTED_STEPS.findIndex(
+            (candidate) => !messages.some((message) => matchesStep(message, candidate)),
+          )
+          const isActive = !isComplete && index === firstIncomplete
+
+          return (
+            <li
+              key={step}
+              className={`flex items-start gap-3 rounded-lg border px-3 py-3 transition-all duration-500 ${
+                isComplete
+                  ? 'border-emerald-500/30 bg-emerald-500/10'
+                  : isActive
+                    ? 'border-accent/40 bg-accent/10 animate-pulse'
+                    : 'border-surface-border bg-surface/40 opacity-60'
+              }`}
+            >
+              <span
+                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                  isComplete
+                    ? 'bg-emerald-500 text-slate-950'
+                    : isActive
+                      ? 'bg-accent text-slate-950'
+                      : 'bg-surface-border text-slate-400'
+                }`}
+              >
+                {isComplete ? '✓' : index + 1}
+              </span>
+              <div>
+                <p className="text-sm font-medium text-slate-100">
+                  {receivedMessage ?? step}
+                </p>
+                {isActive && (
+                  <p className="mt-1 text-xs text-accent">In progress...</p>
+                )}
+              </div>
             </li>
-          ))
-        )}
+          )
+        })}
       </ol>
     </div>
   )

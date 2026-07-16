@@ -10,13 +10,17 @@ export interface AuthResponse {
   token_type: string
 }
 
+export type IssueType = 'over-provisioned' | 'unused' | 'misconfigured'
+
 export interface Issue {
   title: string
   description: string
   severity: 'high' | 'medium' | 'low'
+  issue_type: IssueType
   resource_name: string
   resource_type: string
   estimated_monthly_savings: number
+  fix_command: string
 }
 
 export interface EstimatedSavings {

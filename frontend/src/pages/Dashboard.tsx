@@ -1,10 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ApiError, getResourceGroups, runAnalysis } from '../api'
+import {
+  ApiError,
+  createProgressSocket,
+  getResourceGroups,
+  runAnalysis,
+  waitForSocketOpen,
+} from '../api'
 import ProgressTracker from '../components/ProgressTracker'
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const socketRef = useRef<WebSocket | null>(null)
   const [resourceGroups, setResourceGroups] = useState<string[]>([])
   const [selectedGroup, setSelectedGroup] = useState('')
   const [loadingGroups, setLoadingGroups] = useState(true)
@@ -21,6 +28,10 @@ export default function Dashboard() {
           setSelectedGroup(groups[0])
         }
       } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          navigate('/login')
+          return
+        }
         setError(err instanceof ApiError ? err.message : 'Failed to load resource groups')
       } finally {
         setLoadingGroups(false)
@@ -28,6 +39,12 @@ export default function Dashboard() {
     }
 
     loadGroups()
+  }, [navigate])
+
+  useEffect(() => {
+    return () => {
+      socketRef.current?.close()
+    }
   }, [])
 
   async function handleRunAnalysis() {
@@ -42,16 +59,19 @@ export default function Dashboard() {
     const id = crypto.randomUUID()
     setAnalysisId(id)
 
-    // Allow WebSocket to connect before starting analysis.
-    await new Promise((resolve) => setTimeout(resolve, 300))
-
     try {
+      const socket = createProgressSocket(id)
+      socketRef.current = socket
+      await waitForSocketOpen(socket)
+
       const result = await runAnalysis(selectedGroup, id)
       navigate('/report', { state: { result } })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Analysis failed')
       setRunning(false)
       setAnalysisId(null)
+      socketRef.current?.close()
+      socketRef.current = null
     }
   }
 

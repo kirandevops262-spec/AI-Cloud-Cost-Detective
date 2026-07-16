@@ -22,9 +22,11 @@ Respond with valid JSON only, using this exact schema:
       "title": "Short issue title",
       "description": "What is wrong and why it costs money",
       "severity": "high|medium|low",
+      "issue_type": "over-provisioned|unused|misconfigured",
       "resource_name": "Affected resource name",
       "resource_type": "Affected resource type",
-      "estimated_monthly_savings": 0.0
+      "estimated_monthly_savings": 0.0,
+      "fix_command": "aws <service> <action> ..."
     }
   ],
   "estimated_savings": {
@@ -42,6 +44,8 @@ Respond with valid JSON only, using this exact schema:
 
 Rules:
 - severity must be exactly "high", "medium", or "low"
+- issue_type must be exactly "over-provisioned", "unused", or "misconfigured"
+- each issue must include a runnable fix_command AWS CLI command
 - estimated savings must be numeric (USD)
 - fix_commands must contain runnable AWS CLI commands
 - if no issues are found, return an empty issues array and explain in summary
@@ -83,19 +87,37 @@ def _normalize_issue(raw: dict[str, Any]) -> dict[str, Any]:
     if severity not in {"high", "medium", "low"}:
         severity = "medium"
 
+    issue_type = str(raw.get("issue_type", "misconfigured")).lower().replace("_", "-")
+    if issue_type not in {"over-provisioned", "unused", "misconfigured"}:
+        lowered = f"{raw.get('title', '')} {raw.get('description', '')}".lower()
+        if "over-provision" in lowered or "oversized" in lowered:
+            issue_type = "over-provisioned"
+        elif "unused" in lowered or "idle" in lowered:
+            issue_type = "unused"
+        else:
+            issue_type = "misconfigured"
+
     savings = raw.get("estimated_monthly_savings", 0)
     try:
         estimated_monthly_savings = float(savings)
     except (TypeError, ValueError):
         estimated_monthly_savings = 0.0
 
+    fix_command = str(raw.get("fix_command", ""))
+    if not fix_command and isinstance(raw.get("fix_commands"), list) and raw["fix_commands"]:
+        first = raw["fix_commands"][0]
+        if isinstance(first, dict):
+            fix_command = str(first.get("command", ""))
+
     return {
         "title": str(raw.get("title", "")),
         "description": str(raw.get("description", "")),
         "severity": severity,
+        "issue_type": issue_type,
         "resource_name": str(raw.get("resource_name", "")),
         "resource_type": str(raw.get("resource_type", "")),
         "estimated_monthly_savings": estimated_monthly_savings,
+        "fix_command": fix_command,
     }
 
 
