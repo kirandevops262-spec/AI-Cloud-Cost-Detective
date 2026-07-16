@@ -4,6 +4,6 @@ openai
 python-dotenv
 asyncpg
 websockets
-passlib[bcrypt]
-python-jose[cryptography]
+PyJWT
+bcrypt
 email-validator

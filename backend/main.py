@@ -99,7 +99,7 @@ app.add_middleware(
 )
 
 
-class RegisterRequest(BaseModel):
+class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
 
@@ -133,8 +133,8 @@ def _format_estimated_savings(analysis: dict[str, Any]) -> str:
     return f"{currency} {monthly}/month"
 
 
-@app.post("/api/auth/register")
-async def register(request: RegisterRequest) -> dict[str, Any]:
+@app.post("/api/auth/signup")
+async def signup(request: SignupRequest) -> dict[str, Any]:
     try:
         user = await create_user(request.email, request.password)
         token = create_access_token(user["id"], JWT_SECRET)

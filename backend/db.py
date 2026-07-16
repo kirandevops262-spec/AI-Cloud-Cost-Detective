@@ -9,9 +9,8 @@ from typing import Any
 from uuid import UUID
 
 import asyncpg
-from passlib.context import CryptContext
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+import bcrypt
+import jwt
 
 _pool: asyncpg.Pool | None = None
 
@@ -94,11 +93,11 @@ async def create_tables(pool: asyncpg.Pool) -> None:
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return pwd_context.verify(password, password_hash)
+    return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
 
 
 async def create_user(email: str, password: str) -> dict[str, Any]:
@@ -238,19 +237,15 @@ async def get_user_analyses(user_id: int) -> list[dict[str, Any]]:
 
 
 def create_access_token(user_id: int, secret_key: str, expires_minutes: int = 60) -> str:
-    from jose import jwt
-
     expire = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
     payload = {"sub": str(user_id), "exp": expire}
     return jwt.encode(payload, secret_key, algorithm="HS256")
 
 
 def decode_access_token(token: str, secret_key: str) -> int:
-    from jose import JWTError, jwt
-
     try:
         payload = jwt.decode(token, secret_key, algorithms=["HS256"])
         user_id = int(payload["sub"])
-    except (JWTError, KeyError, TypeError, ValueError) as exc:
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError) as exc:
         raise InvalidCredentialsError("Invalid or expired access token.") from exc
     return user_id
