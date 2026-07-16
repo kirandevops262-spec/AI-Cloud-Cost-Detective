@@ -5,7 +5,8 @@ import type {
   HistoryItem,
 } from './types'
 
-const API_BASE = 'http://localhost:8000'
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+const WS_BASE = import.meta.env.VITE_WS_URL ?? API_BASE.replace(/^http/, 'ws')
 
 class ApiError extends Error {
   status: number
@@ -117,7 +118,8 @@ export async function getHistory(): Promise<HistoryItem[]> {
 }
 
 export function createProgressSocket(analysisId: string): WebSocket {
-  return new WebSocket(`ws://localhost:8000/ws/progress/${analysisId}`)
+  const wsUrl = WS_BASE.replace(/\/$/, '')
+  return new WebSocket(`${wsUrl}/ws/progress/${analysisId}`)
 }
 
 export function waitForSocketOpen(socket: WebSocket, timeoutMs = 5000): Promise<void> {

@@ -44,6 +44,9 @@ load_dotenv()
 
 JWT_SECRET = os.getenv("JWT_SECRET", "change-me-in-production")
 
+_cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
+CORS_ORIGIN_LIST = [origin.strip() for origin in _cors_origins.split(",") if origin.strip()]
+
 
 class ProgressManager:
     def __init__(self) -> None:
@@ -92,7 +95,7 @@ app = FastAPI(title="AI Cloud Cost Detective API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=CORS_ORIGIN_LIST,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -221,6 +224,7 @@ async def analyze(
         )
         scan_result = await asyncio.to_thread(analyze_resource_group, request.resource_group)
 
+        await progress_manager.send_progress(analysis_id, "Detecting unused and idle services...")
         await progress_manager.send_progress(analysis_id, "Analyzing costs with AI...")
         result = await asyncio.to_thread(analyze_costs, scan_result)
 

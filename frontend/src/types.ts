@@ -34,8 +34,20 @@ export interface FixCommand {
   command: string
 }
 
+export interface UnusedService {
+  resource_name: string
+  resource_type: string
+  service: string
+  idle_days: number
+  reason: string
+  severity: 'high' | 'medium' | 'low'
+  estimated_monthly_savings: number
+  delete_command: string
+}
+
 export interface AnalysisPayload {
   summary: string
+  unused_services: UnusedService[]
   issues: Issue[]
   estimated_savings: EstimatedSavings
   fix_commands: FixCommand[]
@@ -46,6 +58,8 @@ export interface AnalysisResult {
   resource_count: number
   resources: Array<Record<string, unknown>>
   analysis: AnalysisPayload
+  unused_candidates?: Array<Record<string, unknown>>
+  unused_count?: number
   services_detected?: string[]
   supported_services?: string[]
   regions_scanned?: string[]

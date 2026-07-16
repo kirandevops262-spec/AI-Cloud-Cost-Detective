@@ -80,6 +80,7 @@ export default function Report() {
   }
 
   const { analysis } = result
+  const unusedServices = analysis.unused_services ?? []
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
@@ -97,7 +98,7 @@ export default function Report() {
         </p>
       </div>
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-3">
+      <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-surface-border bg-surface-raised p-5">
           <p className="text-xs uppercase tracking-wide text-slate-400">Resources Scanned</p>
           <p className="mt-2 text-3xl font-bold text-white">{result.resource_count}</p>
@@ -108,8 +109,11 @@ export default function Report() {
           )}
         </div>
         <div className="rounded-xl border border-surface-border bg-surface-raised p-5">
-          <p className="text-xs uppercase tracking-wide text-slate-400">Issues Found</p>
-          <p className="mt-2 text-3xl font-bold text-white">{analysis.issues.length}</p>
+          <p className="text-xs uppercase tracking-wide text-slate-400">Unused / Idle</p>
+          <p className="mt-2 text-3xl font-bold text-red-300">
+            {analysis.unused_services?.length ?? result.unused_count ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">Delete candidates</p>
         </div>
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5">
           <p className="text-xs uppercase tracking-wide text-emerald-300">Estimated Savings</p>
@@ -121,7 +125,51 @@ export default function Report() {
             {analysis.estimated_savings.currency} {analysis.estimated_savings.annual}/yr
           </p>
         </div>
+        <div className="rounded-xl border border-surface-border bg-surface-raised p-5">
+          <p className="text-xs uppercase tracking-wide text-slate-400">Issues Found</p>
+          <p className="mt-2 text-3xl font-bold text-white">{analysis.issues.length}</p>
+        </div>
       </section>
+
+      {unusedServices.length > 0 && (
+        <section className="mb-8 rounded-xl border border-red-500/40 bg-red-500/5 p-6">
+          <h2 className="mb-2 text-lg font-semibold text-red-300">
+            Unused Services — Delete Recommended ({unusedServices.length})
+          </h2>
+          <p className="mb-4 text-sm text-slate-300">
+            These AWS resources appear unused or idle for a long time. Review and delete to stop
+            unnecessary charges.
+          </p>
+          <div className="space-y-4">
+            {unusedServices.map((item, index) => (
+              <article
+                key={`${item.resource_name}-${index}`}
+                className="rounded-xl border border-red-500/20 bg-surface-raised p-5"
+              >
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold text-white">{item.resource_name}</h3>
+                  <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-xs text-sky-300">
+                    {item.service}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium uppercase ${severityClass(item.severity)}`}
+                  >
+                    {item.severity}
+                  </span>
+                  {item.idle_days > 0 && (
+                    <span className="text-xs text-amber-300">Idle {item.idle_days}+ days</span>
+                  )}
+                </div>
+                <p className="mb-3 text-sm leading-relaxed text-slate-300">{item.reason}</p>
+                <p className="mb-3 text-xs text-emerald-300">
+                  Est. savings: USD {item.estimated_monthly_savings}/mo
+                </p>
+                <CopyableCommand command={item.delete_command} />
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mb-8 rounded-xl border border-surface-border bg-surface-raised p-6">
         <h2 className="mb-3 text-lg font-semibold text-white">Summary</h2>

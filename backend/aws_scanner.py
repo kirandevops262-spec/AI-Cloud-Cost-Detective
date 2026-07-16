@@ -15,6 +15,7 @@ from aws_service_scanner import (
     filter_resources_by_group,
     scan_all_services,
 )
+from usage_analyzer import enrich_resources_with_usage
 
 
 class AWSScannerError(Exception):
@@ -158,6 +159,10 @@ def _normalize_resource(raw: dict[str, Any]) -> dict[str, Any]:
         "tags": _normalize_tags(raw.get("tags")),
         "arn": raw.get("arn", ""),
         "status": raw.get("status", ""),
+        "usage_status": raw.get("usage_status", "active"),
+        "idle_days": raw.get("idle_days"),
+        "delete_recommended": raw.get("delete_recommended", False),
+        "usage_reason": raw.get("usage_reason", ""),
     }
 
 
@@ -211,7 +216,9 @@ def analyze_resource_group(resource_group: str) -> dict[str, Any]:
                 f"Resource group '{resource_group}' was not found or has no matching resources."
             )
 
-        normalized = [_normalize_resource(item) for item in resources]
+        regions = scan_result.get("regions_scanned", [])
+        enriched, unused_candidates = enrich_resources_with_usage(resources, regions)
+        normalized = [_normalize_resource(item) for item in enriched]
         services_found = sorted({item["service"] for item in normalized if item.get("service")})
 
         return {
@@ -220,8 +227,10 @@ def analyze_resource_group(resource_group: str) -> dict[str, Any]:
             "resource_count": len(normalized),
             "services_detected": services_found,
             "supported_services": SUPPORTED_AWS_SERVICES,
-            "regions_scanned": scan_result.get("regions_scanned", []),
+            "regions_scanned": regions,
             "scan_errors": scan_result.get("scan_errors", []),
+            "unused_candidates": unused_candidates,
+            "unused_count": len(unused_candidates),
         }
     except AWSBotoNotAuthenticatedError as exc:
         raise AWSNotAuthenticatedError(str(exc)) from exc

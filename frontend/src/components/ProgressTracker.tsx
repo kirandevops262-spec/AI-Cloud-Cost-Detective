@@ -9,6 +9,7 @@ interface ProgressTrackerProps {
 const EXPECTED_STEPS = [
   'Fetching resource groups...',
   'Scanning resources',
+  'Detecting unused and idle services...',
   'Analyzing costs with AI...',
   'Storing results...',
   'Analysis complete',

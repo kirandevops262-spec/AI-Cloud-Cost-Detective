@@ -24,9 +24,26 @@ databases, containers, serverless). Security and governance services (IAM, Guard
 Security Hub, KMS) should be reviewed for unused or duplicate configurations, not removal
 without security review.
 
+PRIORITY: Identify UNUSED and IDLE resources that have not been used for a long time (30+ days).
+For each unused resource, explain clearly why it should be deleted, how long it has been idle,
+and provide a delete command. Use language like: "Delete this service — you are not using it
+and it has been idle for X days."
+
 Respond with valid JSON only, using this exact schema:
 {
-  "summary": "Brief overall assessment of cost health and top findings",
+  "summary": "Brief overall assessment highlighting unused/idle resources first",
+  "unused_services": [
+    {
+      "resource_name": "resource identifier",
+      "resource_type": "aws service type",
+      "service": "EC2|EBS|Lambda|etc",
+      "idle_days": 30,
+      "reason": "Plain English: why delete — not used for a long time",
+      "severity": "high|medium|low",
+      "estimated_monthly_savings": 0.0,
+      "delete_command": "aws <service> delete-... (runnable CLI command)"
+    }
+  ],
   "issues": [
     {
       "title": "Short issue title",
@@ -56,6 +73,8 @@ Rules:
 - severity must be exactly "high", "medium", or "low"
 - issue_type must be exactly "over-provisioned", "unused", or "misconfigured"
 - each issue must include a runnable fix_command AWS CLI command
+- unused_services must list resources idle/unused 30+ days with delete_command
+- prioritize unused_services for stopped EC2, unattached EBS, idle Lambda, zero-task ECS
 - estimated savings must be numeric (USD)
 - fix_commands must contain runnable AWS CLI commands
 - if no issues are found, return an empty issues array and explain in summary
@@ -83,12 +102,15 @@ def _build_user_prompt(scan_result: dict[str, Any]) -> str:
     resource_group = scan_result.get("resource_group", "unknown")
     resources = scan_result.get("resources", [])
     resource_count = scan_result.get("resource_count", len(resources))
+    unused_candidates = scan_result.get("unused_candidates", [])
 
     return (
         f"Analyze the following AWS resource group for cost optimization opportunities.\n\n"
         f"Resource group: {resource_group}\n"
-        f"Resource count: {resource_count}\n\n"
-        f"Resources JSON:\n{json.dumps(resources, indent=2)}"
+        f"Resource count: {resource_count}\n"
+        f"Pre-detected unused/idle candidates: {len(unused_candidates)}\n\n"
+        f"Unused candidates JSON:\n{json.dumps(unused_candidates, indent=2)}\n\n"
+        f"All resources JSON:\n{json.dumps(resources, indent=2)}"
     )
 
 
@@ -172,6 +194,33 @@ def _normalize_fix_commands(raw: Any) -> list[dict[str, str]]:
     return commands
 
 
+def _normalize_unused_service(raw: dict[str, Any]) -> dict[str, Any]:
+    severity = str(raw.get("severity", "high")).lower()
+    if severity not in {"high", "medium", "low"}:
+        severity = "high"
+
+    try:
+        idle_days = int(raw.get("idle_days", 30))
+    except (TypeError, ValueError):
+        idle_days = 30
+
+    try:
+        savings = float(raw.get("estimated_monthly_savings", 0))
+    except (TypeError, ValueError):
+        savings = 0.0
+
+    return {
+        "resource_name": str(raw.get("resource_name", "")),
+        "resource_type": str(raw.get("resource_type", "")),
+        "service": str(raw.get("service", "")),
+        "idle_days": idle_days,
+        "reason": str(raw.get("reason", "")),
+        "severity": severity,
+        "estimated_monthly_savings": savings,
+        "delete_command": str(raw.get("delete_command", "")),
+    }
+
+
 def _parse_analysis(content: str) -> dict[str, Any]:
     try:
         payload = json.loads(content)
@@ -184,8 +233,14 @@ def _parse_analysis(content: str) -> dict[str, Any]:
     issues_raw = payload.get("issues", [])
     issues = [_normalize_issue(item) for item in issues_raw if isinstance(item, dict)]
 
+    unused_raw = payload.get("unused_services", [])
+    unused_services = [
+        _normalize_unused_service(item) for item in unused_raw if isinstance(item, dict)
+    ]
+
     return {
         "summary": str(payload.get("summary", "")),
+        "unused_services": unused_services,
         "issues": issues,
         "estimated_savings": _normalize_savings(payload.get("estimated_savings")),
         "fix_commands": _normalize_fix_commands(payload.get("fix_commands")),
@@ -218,5 +273,8 @@ def analyze_costs(scan_result: dict[str, Any]) -> dict[str, Any]:
         "resource_group": scan_result.get("resource_group"),
         "resource_count": scan_result.get("resource_count", 0),
         "resources": scan_result.get("resources", []),
+        "unused_candidates": scan_result.get("unused_candidates", []),
+        "unused_count": scan_result.get("unused_count", 0),
+        "services_detected": scan_result.get("services_detected", []),
         "analysis": analysis,
     }
